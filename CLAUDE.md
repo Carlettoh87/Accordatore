@@ -1,0 +1,25 @@
+# Accordatore — regole del progetto
+
+PWA in un unico file (`index.html`), pubblicata su GitHub Pages, sullo stesso
+modello di Svuotafrigo. Repository pubblico: Carlettoh87/Accordatore.
+
+## Regole vincolanti
+
+- **Mai chiavi nel repository.** La chiave Google/Gemini dell'utente vive solo
+  in `localStorage` sul suo telefono (chiave `accordatore_gemini_key`), si
+  inserisce a mano una sola volta ed è rimovibile dall'app. Nessuna chiave in
+  codice, commit, README o chat.
+- **Niente testi di canzoni né tablature copiate** nelle risposte AI: solo
+  progressioni di accordi e consigli di esecuzione. La trasposizione è sempre
+  deterministica in-app, mai delegata all'AI.
+- **Privacy audio**: il microfono si ascolta solo in locale per rilevare la
+  nota; nessuna registrazione, nessun invio.
+- **Test prima di pubblicare**: sintassi JS, test di trasposizione
+  (diesis/bemolle/minori/settime/slash/notazione italiana), frequenze corde,
+  rilevamento nota su segnali sintetici, coerenza manifest/service worker,
+  grep per segreti nel repo.
+- **Service worker**: network-first con timeout, shell in cache. Se cambia la
+  lista dei file in shell, aumentare il numero in `CACHE` in `sw.js`.
+- **Pubblicazione**: push su `main` solo con autorizzazione esplicita di Carlo
+  per quella release; dopo il push verificare i file remoti e l'URL pubblico.
+- Stile sobrio, mobile-first per iPhone, interfaccia in italiano.

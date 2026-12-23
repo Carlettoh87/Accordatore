@@ -1,0 +1,43 @@
+# Accordatore
+
+Web app (PWA) in un unico file, come Svuotafrigo: accordatore cromatico per
+chitarra, ricerca accordi con trasposizione di tonalità e consigli AI su come
+suonare le canzoni.
+
+**Apri l'app:** https://carlettoh87.github.io/Accordatore/
+
+## Installarla su iPhone come un'app, con la sua icona
+
+1. Apri il link qui sopra con **Safari** (deve essere Safari, non un altro browser).
+2. Tocca il pulsante **Condividi** (il quadrato con la freccia in su).
+3. Scorri e tocca **«Aggiungi a schermata Home»**.
+4. Conferma con **Aggiungi**: sulla schermata Home comparirà l'icona
+   «Accordatore», e l'app si aprirà a tutto schermo come un'app vera.
+
+Al primo uso l'app chiederà il permesso per il **microfono**: concedilo,
+serve solo ad ascoltare le corde sul telefono. Nessun audio viene registrato
+o inviato.
+
+## Funzioni
+
+- **Accordatore cromatico** dal microfono: nota, frequenza, scostamento in
+  cent e ago visivo; le sei corde con la più vicina evidenziata; toni di
+  riferimento toccando le corde; accordature Standard, Drop D, mezzo tono
+  sotto e Open G; riferimento La4 regolabile (440 Hz di default).
+- **Accordi**: inserisci titolo e artista, cerca nelle fonti pubbliche,
+  incolla accordi trovati altrove e **trasponili** di mezzo tono, un tono e
+  oltre, con suggerimento del capotasto. Notazione italiana o internazionale.
+- **AI (Gemini)**: con la tua chiave Google/Gemini puoi chiedere la
+  progressione di accordi di una canzone e **come suonarla** (pennata,
+  espressività, dinamica, tecnica, capotasto, difficoltà). La chiave si
+  inserisce a mano una sola volta e resta salvata solo sul telefono: non è
+  nel codice e non va mai condivisa. Le risposte AI vanno verificate a
+  orecchio; la trasposizione è calcolata dall'app.
+- **Offline**: accordatore, toni e trasposizione funzionano senza rete;
+  ricerca e AI richiedono la connessione.
+
+## Privacy
+
+Nessun dato viene raccolto. L'audio del microfono resta sul telefono. La
+chiave Gemini, se inserita, è salvata solo nella memoria locale del browser
+sul telefono e viene inviata solo a Google per le richieste AI.

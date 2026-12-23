@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f1a1c">
+<title>Accordatore</title>
+<meta name="description" content="Accordatore cromatico per chitarra, accordi con trasposizione e consigli AI su come suonare le canzoni.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Accordatore">
+<style>
+:root{
+  --bg:#f6f4f1; --surface:#fff; --ink:#1f1a1c; --muted:#6f666a; --line:#e2dcd6;
+  --accent:#6b2737; --accent-ink:#fff; --chip:#f1e9e6; --gold:#a8875a;
+  --ok:#2e7d4f; --warn:#9a4a1c; --warn-bg:#f6e8de; --radius:4px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#151114; --surface:#201a1e; --ink:#f2ecec; --muted:#b3a6ab; --line:#3a3036;
+    --accent:#d9b98a; --accent-ink:#241a12; --chip:#2c2329; --gold:#d9b98a; --ok:#7fc79b;
+    --warn:#e0a878; --warn-bg:#33241a; }
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;}
+body{max-width:600px;margin:0 auto;padding:0 16px calc(28px + env(safe-area-inset-bottom));}
+header{padding:calc(20px + env(safe-area-inset-top)) 0 4px;text-align:center}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:500;font-size:34px;margin:0;letter-spacing:.02em}
+header p{color:var(--muted);margin:6px 0 0;font-size:14px}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);margin:18px 0 16px}
+.tabs button{flex:1;background:none;border:none;border-bottom:3px solid transparent;
+  padding:12px 4px;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+section.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:22px 18px;margin:0 0 16px}
+h2{font-family:Georgia,serif;font-weight:500;font-size:23px;margin:0 0 12px}
+h3{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin:20px 0 8px}
+label{display:block;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+input[type=text],input[type=password],textarea,select{width:100%;font-size:17px;color:var(--ink);
+  background:transparent;border:none;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px;outline:none}
+input:focus,textarea:focus,select:focus{border-bottom-color:var(--accent)}
+textarea{min-height:84px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:16px}
+button.btn{display:inline-block;min-height:50px;padding:12px 18px;border:1px solid var(--accent);
+  border-radius:2px;background:transparent;color:var(--accent);font-size:14px;
+  letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+button.btn.primary{background:var(--accent);color:var(--accent-ink)}
+button.btn:disabled{opacity:.45}
+button.btn.small{min-height:42px;padding:8px 12px;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+.note-big{text-align:center;font-family:Georgia,serif;font-size:92px;line-height:1;margin:8px 0 0}
+.note-sub{text-align:center;color:var(--muted);font-size:16px;margin:6px 0 0;min-height:22px}
+.gauge{position:relative;height:120px;margin:10px auto 0;max-width:420px}
+.gauge svg{width:100%;height:100%;overflow:visible}
+.needle{transition:transform .12s ease-out;transform-origin:50% 92%}
+.cents{text-align:center;font-size:20px;font-variant-numeric:tabular-nums;margin-top:2px}
+.cents.ok{color:var(--ok);font-weight:700}
+.strings{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:14px}
+.strings button{min-height:64px;border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--chip);color:var(--ink);cursor:pointer;padding:6px 2px}
+.strings button b{display:block;font-size:19px}
+.strings button span{font-size:11px;color:var(--muted)}
+.strings button.near{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok) inset}
+.strings button.playing{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.hint{color:var(--muted);font-size:14px;line-height:1.5}
+.msg{display:none;padding:12px 14px;border-radius:var(--radius);margin:12px 0;font-size:15px;line-height:1.45}
+.msg.err{display:block;background:var(--warn-bg);color:var(--warn)}
+.msg.info{display:block;background:var(--chip);color:var(--ink)}
+.shiftbar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}
+.shiftbar button{min-height:48px;border:1px solid var(--line);background:var(--chip);color:var(--ink);
+  border-radius:2px;font-size:14px;cursor:pointer;padding:4px 2px}
+.shiftbar button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chords{font-family:ui-monospace,Menlo,monospace;font-size:19px;line-height:1.9;word-break:break-word}
+.chords .sec{display:block;font-family:inherit;font-size:12px;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--gold);margin-top:14px}
+.chords .ch{background:var(--chip);border-radius:3px;padding:2px 7px;margin-right:6px;white-space:nowrap}
+a.linkbtn{display:inline-block;min-height:46px;line-height:46px;padding:0 14px;border:1px solid var(--line);
+  border-radius:2px;color:var(--accent);text-decoration:none;font-size:14px;letter-spacing:.06em;text-align:center}
+.tips{font-size:16px;line-height:1.6;white-space:pre-wrap}
+.tips b{color:var(--accent)}
+.refrow{display:flex;align-items:center;gap:12px}
+.refrow output{font-size:19px;font-variant-numeric:tabular-nums;min-width:96px;text-align:center}
+input[type=range]{flex:1;accent-color:var(--accent)}
+footer{color:var(--muted);font-size:13px;text-align:center;line-height:1.6;padding:8px 6px 0}
+.hidden{display:none!important}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--accent);
+  border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Accordatore</h1>
+  <p>Accorda, trova gli accordi, trasponi e suona.</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button id="tab-tuner" role="tab" aria-selected="true">Accordatore</button>
+  <button id="tab-chords" role="tab" aria-selected="false">Accordi</button>
+</nav>
+
+<!-- ============ ACCORDATORE ============ -->
+<main id="sec-tuner">
+  <section class="card">
+    <div class="note-big" id="note-name">—</div>
+    <p class="note-sub" id="note-sub">Tocca «Attiva il microfono» e suona una corda</p>
+    <div class="gauge" aria-hidden="true">
+      <svg viewBox="0 0 200 110">
+        <path d="M15 100 A 88 88 0 0 1 185 100" fill="none" stroke="var(--line)" stroke-width="2"/>
+        <g stroke="var(--muted)" stroke-width="1.5">
+          <line x1="15" y1="100" x2="26" y2="96"/><line x1="45" y1="38" x2="53" y2="46"/>
+          <line x1="100" y1="12" x2="100" y2="24"/><line x1="155" y1="38" x2="147" y2="46"/>
+          <line x1="185" y1="100" x2="174" y2="96"/>
+        </g>
+        <g fill="var(--muted)" font-size="9" text-anchor="middle">
+          <text x="18" y="90">−50</text><text x="100" y="9">0</text><text x="182" y="90">+50</text>
+        </g>
+        <g class="needle" id="needle">
+          <line x1="100" y1="100" x2="100" y2="26" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+        </g>
+        <circle cx="100" cy="100" r="5" fill="var(--accent)"/>
+      </svg>
+    </div>
+    <div class="cents" id="cents">— cent</div>
+    <div class="msg" id="mic-msg" role="alert"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" id="mic-btn">Attiva il microfono</button>
+    </div>
+    <p class="hint">L'audio resta sul telefono: niente registrazioni, niente invii. In ambienti rumorosi avvicina il telefono alla chitarra e suona una corda alla volta.</p>
+  </section>
+
+  <section class="card">
+    <h2>Corde</h2>
+    <label for="tuning">Accordatura</label>
+    <select id="tuning">
+      <option value="standard">Standard — Mi La Re Sol Si Mi</option>
+      <option value="dropd">Drop D — Re La Re Sol Si Mi</option>
+      <option value="halfdown">Mezzo tono sotto — Mi♭ La♭ Re♭ Sol♭ Si♭ Mi♭</option>
+      <option value="openg">Open G — Re Sol Re Sol Si Re</option>
+    </select>
+    <div class="strings" id="strings"></div>
+    <p class="hint">Tocca una corda per sentirne il tono di riferimento. Durante l'ascolto la corda più vicina alla nota rilevata si evidenzia in verde.</p>
+    <label>Riferimento La4</label>
+    <div class="refrow">
+      <button class="btn small" id="ref-minus" aria-label="Diminuisci riferimento">−</button>
+      <output id="ref-out">440 Hz</output>
+      <button class="btn small" id="ref-plus" aria-label="Aumenta riferimento">+</button>
+    </div>
+    <input type="range" id="ref-range" min="415" max="466" step="1" value="440" aria-label="Frequenza di riferimento La4">
+  </section>
+</main>
+
+<!-- ============ ACCORDI ============ -->
+<main id="sec-chords" class="hidden">
+  <section class="card">
+    <h2>Cerca una canzone</h2>
+    <label for="song-title">Titolo</label>
+    <input type="text" id="song-title" placeholder="Es. Grazie Roma" autocomplete="off">
+    <label for="song-artist">Artista</label>
+    <input type="text" id="song-artist" placeholder="Es. Venditti" autocomplete="off">
+    <h3>Fonti pubbliche</h3>
+    <div class="row">
+      <a class="linkbtn" id="link-chords" target="_blank" rel="noopener">Cerca accordi</a>
+      <a class="linkbtn" id="link-tabs" target="_blank" rel="noopener">Cerca tablatura</a>
+    </div>
+    <p class="hint">La ricerca si apre nel browser sulle fonti pubbliche disponibili. Gli accordi trovati puoi incollarli qui sotto e trasporli.</p>
+
+    <h3>Intelligenza artificiale</h3>
+    <div id="ai-key-box">
+      <p class="hint" id="ai-key-state"></p>
+      <label for="ai-key">Chiave Google / Gemini</label>
+      <input type="password" id="ai-key" placeholder="Incolla la stessa chiave usata per Svuotafrigo" autocomplete="off">
+      <div class="row" style="margin-top:10px">
+        <button class="btn small" id="ai-key-save">Salva sul telefono</button>
+        <button class="btn small hidden" id="ai-key-remove">Rimuovi chiave</button>
+      </div>
+      <p class="hint">La chiave si inserisce a mano una sola volta e resta salvata in modo persistente solo su questo telefono, finché non la rimuovi o cancelli i dati del sito. Non viene mai scritta nel codice né nel repository pubblico: dal telefono va solo a Google per le richieste AI. Non può essere letta da Svuotafrigo, perché ogni app vede solo i propri dati.</p>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" id="ai-chords-btn">Chiedi gli accordi all'AI</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="ai-tips-btn">Chiedi all'AI come suonarla</button>
+    </div>
+    <div class="msg" id="ai-msg" role="alert"></div>
+    <p class="hint">L'AI fornisce la progressione di accordi e i consigli di esecuzione, senza testo della canzone: verificali a orecchio, perché può sbagliare, soprattutto su brani meno noti. La trasposizione è calcolata dall'app, non dall'AI.</p>
+  </section>
+
+  <section class="card" id="song-card">
+    <h2 id="song-heading">Accordi</h2>
+    <p class="hint" id="song-meta">Cerca una canzone, chiedila all'AI oppure incolla gli accordi qui sotto.</p>
+    <label>Trasposizione</label>
+    <div class="shiftbar" id="shiftbar">
+      <button data-shift="-2">−1 tono</button>
+      <button data-shift="-1">−½ tono</button>
+      <button data-shift="0" aria-pressed="true">Originale</button>
+      <button data-shift="1">+½ tono</button>
+      <button data-shift="2">+1 tono</button>
+    </div>
+    <p class="hint" id="shift-info">Tonalità originale.</p>
+    <div class="row">
+      <button class="btn small" id="notation-btn">Notazione: italiana</button>
+      <button class="btn small" id="shift-more-minus">−1 semitono</button>
+      <button class="btn small" id="shift-more-plus">+1 semitono</button>
+    </div>
+    <div class="chords" id="chords-out"></div>
+    <label for="paste-chords">Incolla accordi</label>
+    <textarea id="paste-chords" placeholder="Es. Do  Lam  Fa  Sol7   oppure   C  Am  F  G7"></textarea>
+    <p class="hint">Gli accordi incollati si trasponono con gli stessi controlli. Puoi usare notazione italiana (Do, Lam, Sol7) o internazionale (C, Am, G7), diesis, bemolle, settime e slash chord (Do/Mi).</p>
+  </section>
+
+  <section class="card hidden" id="tips-card">
+    <h2>Come suonarla</h2>
+    <div class="tips" id="tips-out"></div>
+  </section>
+</main>
+
+<footer>
+  Accordatore funziona anche offline per microfono, toni e trasposizione.<br>
+  Ricerca e AI richiedono la rete. Nessun dato viene raccolto.
+</footer>
+
+<script>
+"use strict";
+/* ================= Logica pura (testabile) ================= */
+var NOTE_IT_SHARP=["Do","Do#","Re","Re#","Mi","Fa","Fa#","Sol","Sol#","La","La#","Si"];
+var NOTE_IT_FLAT =["Do","Reb","Re","Mib","Mi","Fa","Solb","Sol","Lab","La","Sib","Si"];
+var NOTE_EN_SHARP=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+var NOTE_EN_FLAT =["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+var ROOT_PC={do:0,re:2,mi:4,fa:5,sol:7,la:9,si:11,c:0,d:2,e:4,f:5,g:7,a:9,b:11};
+var TUNINGS={
+  standard:{label:"Standard", midi:[40,45,50,55,59,64]},
+  dropd:{label:"Drop D", midi:[38,45,50,55,59,64]},
+  halfdown:{label:"Mezzo tono sotto", midi:[39,44,49,54,58,63]},
+  openg:{label:"Open G", midi:[38,43,50,55,59,62]}
+};
+function midiFreq(midi, ref){ ref=ref||440; return ref*Math.pow(2,(midi-69)/12); }
+function freqNote(freq, ref){
+  ref=ref||440;
+  var mf=69+12*Math.log2(freq/ref), midi=Math.round(mf);
+  return {midi:midi, cents:Math.round((mf-midi)*100), pc:((midi%12)+12)%12,
+          octave:Math.floor(midi/12)-1, name:NOTE_IT_SHARP[((midi%12)+12)%12]};
+}
+var CHORD_RE=/^(Do|Re|Mi|Fa|Sol|La|Si|[A-G])(#|b|♯|♭)?(m|min|maj|dim|aug|sus|add|ø|°)?(maj7|m7b5|7|9|11|13|6|5|4|2)?(sus2|sus4|add9|add11)?(\([^)]*\))?(\/(Do|Re|Mi|Fa|Sol|La|Si|[A-G])(#|b|♯|♭)?)?$/;
+function parseChord(token){
+  if(!token) return null;
+  var t=String(token).trim();
+  var m=CHORD_RE.exec(t);
+  if(!m) return null;
+  var rootName=m[1], acc=m[2]||"", pc=ROOT_PC[rootName.toLowerCase()];
+  if(pc===undefined) return null;
+  if(acc==="#"||acc==="♯") pc+=1;
+  if(acc==="b"||acc==="♭") pc-=1;
+  var suffix=(m[3]||"")+(m[4]||"")+(m[5]||"")+(m[6]||"");
+  var bassPc=null, bassFlat=false;
+  if(m[8]){ bassPc=ROOT_PC[m[8].toLowerCase()];
+    if(m[9]==="#"||m[9]==="♯") bassPc+=1;
+    if(m[9]==="b"||m[9]==="♭"){ bassPc-=1; bassFlat=true; } }
+  return {pc:((pc%12)+12)%12, suffix:suffix, bassPc:(bassPc===null?null:((bassPc%12)+12)%12),
+          flat:(acc==="b"||acc==="♭"||bassFlat), italian:rootName.length>1};
+}
+function spellPc(pc, notation, flat){
+  pc=((pc%12)+12)%12;
+  if(notation==="en") return flat?NOTE_EN_FLAT[pc]:NOTE_EN_SHARP[pc];
+  return flat?NOTE_IT_FLAT[pc]:NOTE_IT_SHARP[pc];
+}
+function transposeChord(token, semitones, notation){
+  var c=parseChord(token);
+  if(!c) return null;
+  notation=notation||(c.italian?"it":"en");
+  var flat=c.flat||semitones<0;
+  var out=spellPc(c.pc+semitones, notation, flat)+c.suffix;
+  if(c.bassPc!==null) out+="/"+spellPc(c.bassPc+semitones, notation, flat);
+  return out;
+}
+function transposeText(text, semitones, notation){
+  return String(text).split(/(\s+|\|)/).map(function(part){
+    if(!part||/^\s+$/.test(part)||part==="|") return part;
+    var tr=transposeChord(part, semitones, notation);
+    return tr===null?part:tr;
+  }).join("");
+}
+function capoSuggestion(semitones){
+  var capo=((semitones%12)+12)%12;
+  if(capo===0) return "Nessun capotasto necessario per suonare con le posizioni originali.";
+  if(capo<=7) return "Con il capotasto al "+capo+"º tasto puoi suonare le posizioni originali e ottenere questa tonalità.";
+  return "Capotasto al "+capo+"º tasto sarebbe scomodo: meglio suonare direttamente gli accordi trasposti.";
+}
+function autocorrelate(buf, sampleRate){
+  var SIZE=buf.length, rms=0, i;
+  for(i=0;i<SIZE;i++) rms+=buf[i]*buf[i];
+  rms=Math.sqrt(rms/SIZE);
+  if(rms<0.01) return -1;
+  var r1=0, r2=SIZE-1, th=0.2;
+  for(i=0;i<SIZE/2;i++){ if(Math.abs(buf[i])<th){ r1=i; break; } }
+  for(i=1;i<SIZE/2;i++){ if(Math.abs(buf[SIZE-i])<th){ r2=SIZE-i; break; } }
+  var b=buf.slice(r1,r2), n=b.length;
+  if(n<64) return -1;
+  var c=new Array(n).fill(0), j;
+  for(i=0;i<n;i++) for(j=0;j<n-i;j++) c[i]+=b[j]*b[j+i];
+  var d=0; while(d<n-1 && c[d]>c[d+1]) d++;
+  var maxv=-1, maxp=-1;
+  for(i=d;i<n;i++){ if(c[i]>maxv){ maxv=c[i]; maxp=i; } }
+  if(maxp<=0) return -1;
+  var T0=maxp;
+  if(T0>0 && T0<n-1){
+    var x1=c[T0-1], x2=c[T0], x3=c[T0+1], a=(x1+x3-2*x2)/2, bb=(x3-x1)/2;
+    if(a) T0=T0-bb/(2*a);
+  }
+  var freq=sampleRate/T0;
+  if(freq<50||freq>1200) return -1;
+  return freq;
+}
+if(typeof module!=="undefined"&&module.exports){
+  module.exports={parseChord:parseChord,transposeChord:transposeChord,transposeText:transposeText,
+    capoSuggestion:capoSuggestion,freqNote:freqNote,midiFreq:midiFreq,autocorrelate:autocorrelate,TUNINGS:TUNINGS};
+}
+</script>
+<script>
+"use strict";
+(function(){
+var $=function(id){return document.getElementById(id);};
+var state={ref:440, tuning:"standard", shift:0, notation:"it",
+  song:null, micOn:false, audioCtx:null, stream:null, raf:0, lastFreqs:[]};
+
+/* ---------- Schede ---------- */
+function showTab(which){
+  $("sec-tuner").classList.toggle("hidden", which!=="tuner");
+  $("sec-chords").classList.toggle("hidden", which!=="chords");
+  $("tab-tuner").setAttribute("aria-selected", which==="tuner"?"true":"false");
+  $("tab-chords").setAttribute("aria-selected", which==="chords"?"true":"false");
+}
+$("tab-tuner").addEventListener("click",function(){showTab("tuner");});
+$("tab-chords").addEventListener("click",function(){showTab("chords");});
+
+/* ---------- Corde e toni ---------- */
+function stringFreq(i){ return midiFreq(TUNINGS[state.tuning].midi[i], state.ref); }
+function renderStrings(nearIdx){
+  var box=$("strings"); box.innerHTML="";
+  TUNINGS[state.tuning].midi.forEach(function(midi,i){
+    var f=stringFreq(i), n=freqNote(f,state.ref);
+    var b=document.createElement("button");
+    if(i===nearIdx) b.className="near";
+    b.innerHTML="<b>"+n.name+"</b><span>"+(6-i)+"ª · "+f.toFixed(1)+" Hz</span>";
+    b.setAttribute("aria-label","Suona la corda "+n.name+" a "+f.toFixed(1)+" hertz");
+    b.addEventListener("click",function(){ playTone(f,b); });
+    box.appendChild(b);
+  });
+}
+function ensureCtx(){
+  if(!state.audioCtx){
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC) return null;
+    state.audioCtx=new AC();
+  }
+  if(state.audioCtx.state==="suspended") state.audioCtx.resume();
+  return state.audioCtx;
+}
+function playTone(freq, btn){
+  var ctx=ensureCtx(); if(!ctx) return;
+  var t=ctx.currentTime, gain=ctx.createGain();
+  gain.gain.setValueAtTime(0,t);
+  gain.gain.linearRampToValueAtTime(0.35,t+0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001,t+2.4);
+  gain.connect(ctx.destination);
+  [1,2,3].forEach(function(h,idx){
+    var o=ctx.createOscillator();
+    o.type=idx===0?"triangle":"sine"; o.frequency.value=freq*h;
+    var g=ctx.createGain(); g.gain.value=1/(idx+1);
+    o.connect(g); g.connect(gain); o.start(t); o.stop(t+2.5);
+  });
+  if(btn){ btn.classList.add("playing");
+    setTimeout(function(){btn.classList.remove("playing");},900); }
+}
+$("tuning").addEventListener("change",function(e){ state.tuning=e.target.value; renderStrings(-1); });
+function setRef(v){
+  state.ref=Math.max(415,Math.min(466,Math.round(v)));
+  $("ref-out").textContent=state.ref+" Hz";
+  $("ref-range").value=state.ref;
+  renderStrings(-1);
+}
+$("ref-range").addEventListener("input",function(e){ setRef(+e.target.value); });
+$("ref-minus").addEventListener("click",function(){ setRef(state.ref-1); });
+$("ref-plus").addEventListener("click",function(){ setRef(state.ref+1); });
+
+/* ---------- Microfono ---------- */
+function micError(text){ var m=$("mic-msg"); m.className="msg err"; m.textContent=text; }
+function micClear(){ var m=$("mic-msg"); m.className="msg"; m.textContent=""; }
+function showNote(freq){
+  var n=freqNote(freq,state.ref);
+  $("note-name").textContent=n.name;
+  $("note-sub").textContent=freq.toFixed(1)+" Hz · ottava "+n.octave;
+  var c=$("cents");
+  c.textContent=(n.cents>0?"+":"")+n.cents+" cent"+(Math.abs(n.cents)<=5?" · intonata ✓":"");
+  c.className="cents"+(Math.abs(n.cents)<=5?" ok":"");
+  var deg=Math.max(-50,Math.min(50,n.cents))*0.9;
+  $("needle").style.transform="rotate("+deg+"deg)";
+  var best=-1,bestDiff=1e9;
+  TUNINGS[state.tuning].midi.forEach(function(midi,i){
+    var d=Math.abs(1200*Math.log2(freq/stringFreq(i)));
+    if(d<bestDiff){bestDiff=d;best=i;}
+  });
+  renderStrings(bestDiff<100?best:-1);
+}
+function stopMic(){
+  state.micOn=false; cancelAnimationFrame(state.raf);
+  if(state.stream){ state.stream.getTracks().forEach(function(t){t.stop();}); state.stream=null; }
+  $("mic-btn").textContent="Attiva il microfono";
+  $("note-sub").textContent="Tocca «Attiva il microfono» e suona una corda";
+}
+function startMic(){
+  micClear();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    micError("Questo browser non consente l'accesso al microfono. Apri l'app da Safari su iPhone, oppure usa i toni di riferimento toccando le corde.");
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+  .then(function(stream){
+    var ctx=ensureCtx();
+    if(!ctx){ micError("Audio non supportato da questo browser."); return; }
+    state.stream=stream; state.micOn=true; state.lastFreqs=[];
+    $("mic-btn").textContent="Ferma il microfono";
+    var src=ctx.createMediaStreamSource(stream);
+    var an=ctx.createAnalyser(); an.fftSize=2048; src.connect(an);
+    var buf=new Float32Array(an.fftSize);
+    var loop=function(){
+      if(!state.micOn) return;
+      an.getFloatTimeDomainData(buf);
+      var f=autocorrelate(buf, ctx.sampleRate);
+      if(f>0){
+        state.lastFreqs.push(f);
+        if(state.lastFreqs.length>5) state.lastFreqs.shift();
+        var sorted=state.lastFreqs.slice().sort(function(a,b){return a-b;});
+        showNote(sorted[Math.floor(sorted.length/2)]);
+      }
+      state.raf=requestAnimationFrame(loop);
+    };
+    loop();
+  })
+  .catch(function(err){
+    if(err&&(err.name==="NotAllowedError"||err.name==="SecurityError")){
+      micError("Permesso microfono negato. Su iPhone: Impostazioni → Privacy e sicurezza → Microfono, consenti Safari; oppure tocca l'icona «aA» nella barra di Safari e consenti il microfono per questo sito. Poi riprova.");
+    }else if(err&&err.name==="NotFoundError"){
+      micError("Nessun microfono trovato su questo dispositivo. Puoi comunque usare i toni di riferimento toccando le corde.");
+    }else{
+      micError("Non riesco ad accedere al microfono"+(err&&err.message?": "+err.message:"")+". Riprova, oppure usa i toni di riferimento.");
+    }
+  });
+}
+$("mic-btn").addEventListener("click",function(){ state.micOn?stopMic():startMic(); });
+
+/* ---------- Accordi: ricerca, trasposizione ---------- */
+function songQuery(){ return (($("song-title").value||"")+" "+($("song-artist").value||"")).trim(); }
+function updateSearchLinks(){
+  var q=songQuery();
+  $("link-chords").href="https://www.google.com/search?q="+encodeURIComponent(q+" accordi chitarra");
+  $("link-tabs").href="https://www.google.com/search?q="+encodeURIComponent(q+" tablatura chitarra tab");
+}
+$("song-title").addEventListener("input",updateSearchLinks);
+$("song-artist").addEventListener("input",updateSearchLinks);
+
+function shiftLabel(s){
+  if(s===0) return "Tonalità originale.";
+  var abs=Math.abs(s), toni=abs===1?"mezzo tono":abs===2?"un tono":abs+" semitoni";
+  return "Spostamento: "+(s>0?"+":"−")+abs+" semiton"+(abs===1?"o":"i")+
+    " ("+toni+" "+(s>0?"sopra":"sotto")+"). "+capoSuggestion(s);
+}
+function renderChords(){
+  $("shift-info").textContent=shiftLabel(state.shift);
+  document.querySelectorAll("#shiftbar button").forEach(function(b){
+    b.setAttribute("aria-pressed", (+b.dataset.shift===state.shift)?"true":"false");
+  });
+  var out=$("chords-out"); out.innerHTML="";
+  var pasted=$("paste-chords").value.trim();
+  if(state.song&&state.song.sezioni&&state.song.sezioni.length){
+    state.song.sezioni.forEach(function(sec){
+      var s=document.createElement("span"); s.className="sec"; s.textContent=sec.nome||"Sezione";
+      out.appendChild(s);
+      (sec.accordi||[]).forEach(function(ch){
+        var el=document.createElement("span"); el.className="ch";
+        el.textContent=transposeChord(ch,state.shift,state.notation)||ch;
+        out.appendChild(el);
+      });
+    });
+  }
+  if(pasted){
+    var s2=document.createElement("span"); s2.className="sec"; s2.textContent="Accordi incollati";
+    out.appendChild(s2);
+    var div=document.createElement("div");
+    div.textContent=transposeText(pasted,state.shift,state.notation);
+    out.appendChild(div);
+  }
+}
+document.querySelectorAll("#shiftbar button").forEach(function(b){
+  b.addEventListener("click",function(){ state.shift=+b.dataset.shift; renderChords(); });
+});
+$("shift-more-minus").addEventListener("click",function(){ state.shift=Math.max(-11,state.shift-1); renderChords(); });
+$("shift-more-plus").addEventListener("click",function(){ state.shift=Math.min(11,state.shift+1); renderChords(); });
+$("notation-btn").addEventListener("click",function(){
+  state.notation=state.notation==="it"?"en":"it";
+  $("notation-btn").textContent="Notazione: "+(state.notation==="it"?"italiana":"internazionale");
+  renderChords();
+});
+$("paste-chords").addEventListener("input",renderChords);
+
+/* ---------- AI Gemini (chiave solo sul telefono) ---------- */
+var KEY_STORE="accordatore_gemini_key";
+var AI_MODEL="gemini-2.5-flash-lite";
+function getKey(){ try{ return localStorage.getItem(KEY_STORE)||""; }catch(e){ return ""; } }
+function refreshKeyUI(){
+  var has=!!getKey();
+  $("ai-key-state").textContent=has
+    ?"Chiave salvata su questo telefono ✓ Non dovrai reinserirla."
+    :"Nessuna chiave salvata: inseriscila una sola volta per usare le funzioni AI.";
+  $("ai-key-remove").classList.toggle("hidden",!has);
+  $("ai-key").value="";
+  $("ai-key").placeholder=has?"Chiave già salvata (incollane una nuova per sostituirla)":"Incolla la stessa chiave usata per Svuotafrigo";
+}
+$("ai-key-save").addEventListener("click",function(){
+  var v=$("ai-key").value.trim();
+  if(!v){ aiMsg("Incolla prima la chiave nel campo qui sopra.","err"); return; }
+  try{ localStorage.setItem(KEY_STORE,v); }catch(e){
+    aiMsg("Non riesco a salvare la chiave su questo telefono: controlla che Safari non blocchi i dati dei siti.","err"); return;
+  }
+  refreshKeyUI(); aiMsg("Chiave salvata su questo telefono. Resterà in memoria finché non la rimuovi.","info");
+});
+$("ai-key-remove").addEventListener("click",function(){
+  try{ localStorage.removeItem(KEY_STORE); }catch(e){}
+  refreshKeyUI(); aiMsg("Chiave rimossa da questo telefono.","info");
+});
+function aiMsg(text,kind){
+  var m=$("ai-msg"); m.className="msg "+(kind||"info"); m.innerHTML=text;
+}
+function aiBusy(btn,busy,label){
+  btn.disabled=busy;
+  btn.innerHTML=busy?'<span class="spin"></span>Attendi…':label;
+}
+function callGemini(prompt,wantJson){
+  var key=getKey();
+  if(!key) return Promise.reject(new Error("NO_KEY"));
+  var url="https://generativelanguage.googleapis.com/v1beta/models/"+AI_MODEL+
+    ":generateContent?key="+encodeURIComponent(key);
+  var body={contents:[{parts:[{text:prompt}]}],
+    generationConfig:{temperature:0.2}};
+  if(wantJson) body.generationConfig.responseMimeType="application/json";
+  return fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+  .then(function(r){
+    return r.json().catch(function(){return {};}).then(function(data){
+      if(!r.ok){
+        var msg=(data&&data.error&&data.error.message)||("HTTP "+r.status);
+        if(r.status===400&&/api key/i.test(msg)) throw new Error("Chiave non valida: controlla di averla incollata per intero, senza spazi.");
+        if(r.status===403) throw new Error("Google ha rifiutato la richiesta (403): la chiave potrebbe non essere abilitata per Gemini o avere restrizioni. Dettaglio: "+msg);
+        if(r.status===429) throw new Error("Quota gratuita esaurita per ora (429): riprova più tardi, oppure controlla i limiti della tua chiave su Google AI Studio.");
+        throw new Error("Errore Gemini ("+r.status+"): "+msg);
+      }
+      var parts=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts;
+      var text=parts?parts.map(function(p){return p.text||"";}).join(""):"";
+      if(!text) throw new Error("Gemini non ha restituito una risposta utile: riprova, magari con titolo e artista più precisi.");
+      return text;
+    });
+  })
+  .catch(function(e){
+    if(e&&e.message==="NO_KEY") throw e;
+    if(e instanceof TypeError) throw new Error("Rete non raggiungibile: le funzioni AI richiedono la connessione. Controlla di essere online e riprova.");
+    throw e;
+  });
+}
+function requireSong(){
+  var t=$("song-title").value.trim(), a=$("song-artist").value.trim();
+  if(!t){ aiMsg("Inserisci prima il titolo della canzone.","err"); return null; }
+  return {title:t,artist:a};
+}
+function requireKey(){
+  if(getKey()) return true;
+  aiMsg("Per usare l'AI inserisci la tua chiave Google/Gemini qui sopra: è la stessa di Svuotafrigo, la incolli una sola volta e resta salvata solo su questo telefono.","err");
+  $("ai-key").focus();
+  return false;
+}
+$("ai-chords-btn").addEventListener("click",function(){
+  var s=requireSong(); if(!s||!requireKey()) return;
+  var btn=this; aiBusy(btn,true); aiMsg("Chiedo gli accordi a Gemini…","info");
+  var prompt="Sei un assistente per chitarristi. Dammi SOLO la progressione di accordi della canzone \""+
+    s.title+"\""+(s.artist?" di "+s.artist:"")+", senza testo della canzone e senza tablature.\n"+
+    "Rispondi esclusivamente con JSON valido in questa forma:\n"+
+    "{\"titolo\":\"...\",\"artista\":\"...\",\"tonalita\":\"Do maggiore\",\"sezioni\":[{\"nome\":\"Intro\",\"accordi\":[\"Do\",\"Sol\",\"Lam\",\"Fa\"]},{\"nome\":\"Strofa\",\"accordi\":[\"...\"]},{\"nome\":\"Ritornello\",\"accordi\":[\"...\"]}]}\n"+
+    "Usa notazione italiana degli accordi (Do, Re, Mi, Fa, Sol, La, Si; m per minore, 7 per settima, # e b per diesis e bemolle). "+
+    "Se non conosci il brano con sufficiente certezza, dillo nel campo tonalita scrivendo \"incerta\" e proponi comunque la progressione più probabile.";
+  callGemini(prompt,true).then(function(text){
+    var data;
+    try{ data=JSON.parse(text); }
+    catch(e){ throw new Error("Risposta AI non leggibile come accordi: riprova."); }
+    if(!data.sezioni||!data.sezioni.length) throw new Error("L'AI non ha trovato una progressione per questo brano: prova con titolo e artista più precisi, oppure cerca nelle fonti pubbliche qui sopra.");
+    state.song=data; state.shift=0;
+    $("song-heading").textContent=(data.titolo||s.title)+(data.artista?" — "+data.artista:"");
+    $("song-meta").textContent="Progressione proposta dall'AI"+(data.tonalita?", tonalità originale: "+data.tonalita:"")+
+      ". Verificala a orecchio: può contenere errori. Usa i controlli per trasporla.";
+    renderChords();
+    aiMsg("Accordi ricevuti. Ora puoi trasporli di mezzo tono, un tono e oltre con i controlli qui sotto.","info");
+    $("song-card").scrollIntoView({behavior:"smooth"});
+  }).catch(function(e){ aiMsg(e.message,"err"); })
+  .then(function(){ aiBusy(btn,false,"Chiedi gli accordi all'AI"); });
+});
+$("ai-tips-btn").addEventListener("click",function(){
+  var s=requireSong(); if(!s||!requireKey()) return;
+  var btn=this; aiBusy(btn,true); aiMsg("Chiedo a Gemini come suonarla…","info");
+  var shiftTxt=state.shift===0?"nella tonalità originale":
+    "trasposta di "+state.shift+" semitoni rispetto all'originale";
+  var prompt="Sei un insegnante di chitarra. Spiega come suonare \""+s.title+"\""+
+    (s.artist?" di "+s.artist:"")+" alla chitarra acustica, "+shiftTxt+". Non riportare il testo della canzone.\n"+
+    "Rispondi in italiano, in modo concreto e pratico, con queste sezioni brevi:\n"+
+    "Pennata: pattern ritmico con frecce ↓ (giù) e ↑ (su), accenti e suddivisione.\n"+
+    "Tempo e metrica: BPM approssimativi e tempo (es. 4/4).\n"+
+    "Espressività: dinamica per sezione (intro, strofa, ritornello), crescendo, pause, intenzione.\n"+
+    "Tecnica: plettro o dita, palm muting, arpeggi, accenti, eventuali riff o passaggi caratteristici descritti a parole.\n"+
+    "Capotasto e tonalità: consiglio pratico"+(state.shift!==0?" tenendo conto della trasposizione scelta":"")+".\n"+
+    "Difficoltà e consigli: livello, errori comuni, come esercitarla.";
+  callGemini(prompt,false).then(function(text){
+    $("tips-card").classList.remove("hidden");
+    $("tips-out").textContent=text.trim();
+    aiMsg("Consigli ricevuti: provali a orecchio e adattali al tuo modo di suonare.","info");
+    $("tips-card").scrollIntoView({behavior:"smooth"});
+  }).catch(function(e){ aiMsg(e.message,"err"); })
+  .then(function(){ aiBusy(btn,false,"Chiedi all'AI come suonarla"); });
+});
+
+/* ---------- Avvio ---------- */
+renderStrings(-1);
+updateSearchLinks();
+refreshKeyUI();
+renderChords();
+if("serviceWorker" in navigator){
+  window.addEventListener("load",function(){
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  });
+}
+})();
+</script>
+</body>
+</html>
