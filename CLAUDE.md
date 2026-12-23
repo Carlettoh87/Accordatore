@@ -23,3 +23,9 @@ modello di Svuotafrigo. Repository pubblico: Carlettoh87/Accordatore.
 - **Pubblicazione**: push su `main` solo con autorizzazione esplicita di Carlo
   per quella release; dopo il push verificare i file remoti e l'URL pubblico.
 - Stile sobrio, mobile-first per iPhone, interfaccia in italiano.
+- **Icone senza PNG nel repo**: il connettore GitHub usato per i push
+  accetta solo file di testo, quindi l'icona è `icon.svg` e l'
+  `apple-touch-icon` per iOS è un data URI PNG base64 dentro `index.html`
+  (decodifica identica a `icon.png` locale, verificata via hash). Non
+  referenziare file PNG inesistenti in manifest, service worker o HTML.
+  Aggiungere i PNG in futuro è facoltativo, non necessario.

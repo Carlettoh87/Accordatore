@@ -41,3 +41,11 @@ o inviato.
 Nessun dato viene raccolto. L'audio del microfono resta sul telefono. La
 chiave Gemini, se inserita, è salvata solo nella memoria locale del browser
 sul telefono e viene inviata solo a Google per le richieste AI.
+
+## Nota tecnica sulle icone
+
+L'icona è `icon.svg` (file di testo, nel repository) e l'icona per la
+schermata Home di iPhone è incorporata in `index.html` come immagine PNG
+in base64 (`apple-touch-icon`): così non servono file PNG nel repository.
+In futuro si possono aggiungere anche `icon.png` e `icon-512.png` per
+completezza, ma non sono necessari per installare e usare l'app.

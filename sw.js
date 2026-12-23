@@ -1,6 +1,6 @@
 "use strict";
-var CACHE = "accordatore-v1";
-var SHELL = ["./", "./index.html", "./icon.png", "./icon-512.png", "./manifest.webmanifest"];
+var CACHE = "accordatore-v2";
+var SHELL = ["./", "./index.html", "./icon.svg", "./manifest.webmanifest"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); })
