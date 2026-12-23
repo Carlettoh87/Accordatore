@@ -1,7 +1,7 @@
 # Accordatore — regole del progetto
 
-PWA in un unico file (`index.html`), pubblicata su GitHub Pages, sullo stesso
-modello di Svuotafrigo. Repository pubblico: Carlettoh87/Accordatore.
+PWA in un unico file (`index.html`), pubblicata su GitHub Pages.
+Repository pubblico: Carlettoh87/Accordatore.
 
 ## Regole vincolanti
 
@@ -22,7 +22,14 @@ modello di Svuotafrigo. Repository pubblico: Carlettoh87/Accordatore.
   lista dei file in shell, aumentare il numero in `CACHE` in `sw.js`.
 - **Pubblicazione**: push su `main` solo con autorizzazione esplicita di Carlo
   per quella release; dopo il push verificare i file remoti e l'URL pubblico.
-- Stile sobrio, mobile-first per iPhone, interfaccia in italiano.
+- **Identità visiva propria**, diversa da Svuotafrigo (niente porcellana/
+  bordeaux/oro editoriale): fondo scuro caldo da palco, ambra/legno, verde
+  intonazione, tipografia grande di sistema (bella anche offline).
+- **Usabilità one-hand/one-finger** (chitarra sulle gambe) vincolo principale:
+  prima schermata con nota, ago, sei corde grandi e microfono; schede in
+  barra fissa in basso; bersagli frequenti 62-88px; schermo verde a tutto
+  schermo + vibrazione quando intonata (±5 cent). Mobile-first iPhone,
+  interfaccia in italiano.
 - **Icone senza PNG nel repo**: il connettore GitHub usato per i push
   accetta solo file di testo, quindi l'icona è `icon.svg` e l'
   `apple-touch-icon` per iOS è un data URI PNG base64 dentro `index.html`

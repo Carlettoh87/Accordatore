@@ -1,8 +1,11 @@
 # Accordatore
 
-Web app (PWA) in un unico file, come Svuotafrigo: accordatore cromatico per
-chitarra, ricerca accordi con trasposizione di tonalità e consigli AI su come
-suonare le canzoni.
+Web app (PWA) in un unico file: accordatore cromatico per chitarra, ricerca
+accordi con trasposizione di tonalità e consigli AI su come suonare le
+canzoni. Identità visiva propria da strumento musicale (fondo scuro caldo,
+ambra/legno, verde intonazione), progettata per l'uso a una mano e un dito
+con la chitarra sulle gambe: controlli grandi in basso, nota enorme, schermo
+verde quando la corda è intonata.
 
 **Apri l'app:** https://carlettoh87.github.io/Accordatore/
 

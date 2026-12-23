@@ -1,5 +1,5 @@
 "use strict";
-var CACHE = "accordatore-v2";
+var CACHE = "accordatore-v3";
 var SHELL = ["./", "./index.html", "./icon.svg", "./manifest.webmanifest"];
 
 self.addEventListener("install", function (e) {
@@ -14,7 +14,7 @@ self.addEventListener("activate", function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
-/* Network-first con timeout di 4 secondi, poi cache: come Svuotafrigo. */
+/* Network-first con timeout di 4 secondi, poi cache. */
 self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET") return;
   var url = new URL(e.request.url);
