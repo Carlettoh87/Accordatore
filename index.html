@@ -21,8 +21,8 @@
   --radius:18px;
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-html{background:var(--bg)}
-body{margin:0 auto;max-width:600px;color:var(--ink);
+html{background:var(--bg);overflow-x:clip}
+body{margin:0 auto;max-width:600px;color:var(--ink);overflow-x:clip;
   font-family:"Sora",-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   background:radial-gradient(120% 60% at 50% 0%,#33251a 0%,var(--bg) 55%) fixed,var(--bg);
   padding:0 16px calc(104px + env(safe-area-inset-bottom));
@@ -37,9 +37,10 @@ header p{color:var(--muted);margin:4px 0 0;font-size:14px}
 .tabs button{flex:1;min-height:64px;border:1px solid var(--line);border-radius:16px;
   background:var(--surface);color:var(--muted);font-size:18px;font-weight:700;cursor:pointer}
 .tabs button[aria-selected="true"]{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
+main{min-width:0;max-width:100%}
 section.card{background:linear-gradient(180deg,var(--surface2),var(--surface));
   border:1px solid var(--line);border-radius:var(--radius);padding:20px 18px;margin:14px 0 0;
-  box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  box-shadow:0 10px 30px rgba(0,0,0,.35);min-width:0;max-width:100%;overflow-x:clip}
 section.stage{background:none;border:none;box-shadow:none;padding:6px 2px 0;margin-top:4px}
 h2{font-size:24px;font-weight:800;margin:0 0 10px}
 h3{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);margin:22px 0 10px}
@@ -53,8 +54,8 @@ button.btn{display:block;width:100%;min-height:64px;padding:14px 18px;border:1px
 button.btn.primary{background:var(--amber);color:var(--amber-ink)}
 button.btn:disabled{opacity:.45}
 button.btn.small{min-height:60px;font-size:16px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
-.row>*{flex:1}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;min-width:0;max-width:100%}
+.row>*{flex:1;min-width:0}
 .note-big{text-align:center;font-size:128px;font-weight:800;line-height:1;margin:2px 0 0;letter-spacing:-.02em}
 body.in-tune .note-big{color:var(--ok)}
 .note-sub{text-align:center;color:var(--muted);font-size:17px;margin:4px 0 0;min-height:24px}
@@ -81,13 +82,21 @@ body.in-tune .note-big{color:var(--ok)}
 .shiftbar button{min-height:64px;border:1px solid var(--line);background:#171310;color:var(--ink);
   border-radius:14px;font-size:15px;font-weight:700;cursor:pointer;padding:4px 1px}
 .shiftbar button[aria-pressed="true"]{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
-.chords{font-family:ui-monospace,Menlo,monospace;font-size:20px;line-height:2;word-break:break-word;margin-top:8px}
-.chords .sec{display:block;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);margin-top:16px}
-.chords .ch{background:#171310;border:1px solid var(--line);border-radius:10px;padding:3px 10px;margin-right:7px;white-space:nowrap}
+.chords{font-family:ui-monospace,Menlo,monospace;font-size:20px;line-height:1.5;margin-top:8px;
+  min-width:0;max-width:100%;overflow-x:clip}
+.chords .sec{display:block;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);
+  margin:18px 0 8px;overflow-wrap:anywhere}
+.chords .chord-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  min-width:0;max-width:100%}
+.chords .ch{display:inline-flex;align-items:center;max-width:100%;min-width:0;
+  background:#171310;border:1px solid var(--line);border-radius:10px;padding:5px 10px;
+  white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.25}
+.chords .pasted-chords{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
+  min-width:0;max-width:100%;line-height:1.9}
 a.linkbtn{display:flex;align-items:center;justify-content:center;min-height:62px;padding:10px 14px;
   border:1px solid var(--line);border-radius:16px;color:var(--amber);text-decoration:none;
   font-size:16px;font-weight:700;text-align:center;background:#171310}
-.tips{font-size:17px;line-height:1.65;white-space:pre-wrap}
+.tips{font-size:17px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;max-width:100%}
 .tips b{color:var(--amber)}
 .refrow{display:flex;align-items:center;gap:12px}
 .refrow .btn{width:auto;flex:0 0 72px;min-height:64px;font-size:26px}
@@ -494,17 +503,19 @@ function renderChords(){
     state.song.sezioni.forEach(function(sec){
       var s=document.createElement("span"); s.className="sec"; s.textContent=sec.nome||"Sezione";
       out.appendChild(s);
+      var row=document.createElement("div"); row.className="chord-row";
       (sec.accordi||[]).forEach(function(ch){
         var el=document.createElement("span"); el.className="ch";
         el.textContent=transposeChord(ch,state.shift,state.notation)||ch;
-        out.appendChild(el);
+        row.appendChild(el);
       });
+      out.appendChild(row);
     });
   }
   if(pasted){
     var s2=document.createElement("span"); s2.className="sec"; s2.textContent="Accordi incollati";
     out.appendChild(s2);
-    var div=document.createElement("div");
+    var div=document.createElement("div"); div.className="pasted-chords";
     div.textContent=transposeText(pasted,state.shift,state.notation);
     out.appendChild(div);
   }
