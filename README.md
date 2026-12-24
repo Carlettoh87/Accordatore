@@ -35,7 +35,10 @@ o inviato.
   espressività, dinamica, tecnica, capotasto, difficoltà). La chiave si
   inserisce a mano una sola volta e resta salvata solo sul telefono: non è
   nel codice e non va mai condivisa. Le risposte AI vanno verificate a
-  orecchio; la trasposizione è calcolata dall'app.
+  orecchio; la trasposizione è calcolata dall'app. Il modello predefinito è
+  `gemini-3.5-flash-lite`: se Google lo ritira per i nuovi utenti (errore
+  404), l'app prova automaticamente i modelli alternativi previsti e
+  ricorda sul telefono quello che ha funzionato, senza chiedere nulla.
 - **Offline**: accordatore, toni e trasposizione funzionano senza rete;
   ricerca e AI richiedono la connessione.
 

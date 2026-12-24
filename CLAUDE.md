@@ -9,6 +9,14 @@ Repository pubblico: Carlettoh87/Accordatore.
   in `localStorage` sul suo telefono (chiave `accordatore_gemini_key`), si
   inserisce a mano una sola volta ed è rimovibile dall'app. Nessuna chiave in
   codice, commit, README o chat.
+- **Modello Gemini con fallback.** Predefinito `gemini-3.5-flash-lite`
+  (il precedente `gemini-2.5-flash-lite` è stato ritirato da Google per i
+  nuovi utenti, errore 404 riportato da Carlo il 2026-12-24). Se un modello
+  risponde 404/non disponibile, `callGemini` prova in sequenza gli altri
+  modelli in `AI_MODELS` e ricorda in `localStorage`
+  (`accordatore_gemini_model`) quello che ha funzionato; chiave nuova o
+  rimossa azzera la memoria del modello. Errori 400/403/429 non fanno
+  fallback e restano messaggi italiani chiari.
 - **Niente testi di canzoni né tablature copiate** nelle risposte AI: solo
   progressioni di accordi e consigli di esecuzione. La trasposizione è sempre
   deterministica in-app, mai delegata all'AI.

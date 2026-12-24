@@ -523,7 +523,20 @@ $("paste-chords").addEventListener("input",renderChords);
 
 /* ---------- AI Gemini (chiave solo sul telefono) ---------- */
 var KEY_STORE="accordatore_gemini_key";
-var AI_MODEL="gemini-2.5-flash-lite";
+var MODEL_STORE="accordatore_gemini_model";
+/* Google ritira i modelli per i nuovi utenti: se uno risponde 404
+   "modello non disponibile", si prova il successivo in automatico. */
+var AI_MODELS=["gemini-3.5-flash-lite","gemini-3.5-flash","gemini-3-flash-lite","gemini-2.5-flash"];
+function modelQueue(){
+  var saved="";
+  try{ saved=localStorage.getItem(MODEL_STORE)||""; }catch(e){}
+  var q=AI_MODELS.slice();
+  var i=q.indexOf(saved);
+  if(i>0){ q.splice(i,1); q.unshift(saved); }
+  return q;
+}
+function rememberModel(m){ try{ localStorage.setItem(MODEL_STORE,m); }catch(e){} }
+function forgetModel(){ try{ localStorage.removeItem(MODEL_STORE); }catch(e){} }
 function getKey(){ try{ return localStorage.getItem(KEY_STORE)||""; }catch(e){ return ""; } }
 function refreshKeyUI(){
   var has=!!getKey();
@@ -537,6 +550,7 @@ function refreshKeyUI(){
 $("ai-key-save").addEventListener("click",function(){
   var v=$("ai-key").value.trim();
   if(!v){ aiMsg("Incolla prima la chiave nel campo qui sopra.","err"); return; }
+  forgetModel(); /* chiave nuova: i modelli disponibili possono cambiare */
   try{ localStorage.setItem(KEY_STORE,v); }catch(e){
     aiMsg("Non riesco a salvare la chiave su questo telefono: controlla che Safari non blocchi i dati dei siti.","err"); return;
   }
@@ -544,6 +558,7 @@ $("ai-key-save").addEventListener("click",function(){
 });
 $("ai-key-remove").addEventListener("click",function(){
   try{ localStorage.removeItem(KEY_STORE); }catch(e){}
+  forgetModel();
   refreshKeyUI(); aiMsg("Chiave rimossa da questo telefono.","info");
 });
 function aiMsg(text,kind){
@@ -553,10 +568,8 @@ function aiBusy(btn,busy,label){
   btn.disabled=busy;
   btn.innerHTML=busy?'<span class="spin"></span>Attendi…':label;
 }
-function callGemini(prompt,wantJson){
-  var key=getKey();
-  if(!key) return Promise.reject(new Error("NO_KEY"));
-  var url="https://generativelanguage.googleapis.com/v1beta/models/"+AI_MODEL+
+function callGeminiOnce(model,key,prompt,wantJson){
+  var url="https://generativelanguage.googleapis.com/v1beta/models/"+model+
     ":generateContent?key="+encodeURIComponent(key);
   var body={contents:[{parts:[{text:prompt}]}],
     generationConfig:{temperature:0.2}};
@@ -566,6 +579,10 @@ function callGemini(prompt,wantJson){
     return r.json().catch(function(){return {};}).then(function(data){
       if(!r.ok){
         var msg=(data&&data.error&&data.error.message)||("HTTP "+r.status);
+        var unavailable=r.status===404||/no longer available|not found|not supported|is not available/i.test(msg);
+        if(unavailable){
+          var e404=new Error("MODEL_UNAVAILABLE"); e404.modelUnavailable=true; throw e404;
+        }
         if(r.status===400&&/api key/i.test(msg)) throw new Error("Chiave non valida: controlla di averla incollata per intero, senza spazi.");
         if(r.status===403) throw new Error("Google ha rifiutato la richiesta (403): la chiave potrebbe non essere abilitata per Gemini o avere restrizioni. Dettaglio: "+msg);
         if(r.status===429) throw new Error("Quota gratuita esaurita per ora (429): riprova più tardi, oppure controlla i limiti della tua chiave su Google AI Studio.");
@@ -576,12 +593,27 @@ function callGemini(prompt,wantJson){
       if(!text) throw new Error("Gemini non ha restituito una risposta utile: riprova, magari con titolo e artista più precisi.");
       return text;
     });
-  })
-  .catch(function(e){
-    if(e&&e.message==="NO_KEY") throw e;
-    if(e instanceof TypeError) throw new Error("Rete non raggiungibile: le funzioni AI richiedono la connessione. Controlla di essere online e riprova.");
-    throw e;
   });
+}
+function callGemini(prompt,wantJson){
+  var key=getKey();
+  if(!key) return Promise.reject(new Error("NO_KEY"));
+  var queue=modelQueue();
+  function attempt(i){
+    if(i>=queue.length){
+      forgetModel();
+      return Promise.reject(new Error("Google non rende disponibile nessun modello Gemini per questa chiave in questo momento. La chiave resta salvata sul telefono: riprova più tardi, oppure crea una nuova chiave su Google AI Studio e incollala qui sopra."));
+    }
+    return callGeminiOnce(queue[i],key,prompt,wantJson).then(function(text){
+      rememberModel(queue[i]);
+      return text;
+    }).catch(function(e){
+      if(e&&e.modelUnavailable) return attempt(i+1);
+      if(e instanceof TypeError) throw new Error("Rete non raggiungibile: le funzioni AI richiedono la connessione. Controlla di essere online e riprova.");
+      throw e;
+    });
+  }
+  return attempt(0);
 }
 function requireSong(){
   var t=$("song-title").value.trim(), a=$("song-artist").value.trim();
