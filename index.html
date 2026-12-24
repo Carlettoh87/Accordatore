@@ -344,7 +344,9 @@ if(typeof module!=="undefined"&&module.exports){
 (function(){
 var $=function(id){return document.getElementById(id);};
 var state={ref:440, tuning:"standard", shift:0, notation:"it",
-  song:null, micOn:false, audioCtx:null, stream:null, raf:0, lastFreqs:[]};
+  song:null, micOn:false, micStarting:false, audioCtx:null, stream:null, source:null,
+  analyser:null, raf:0, watchdog:0, micGen:0, lastTick:0, lastNoteAt:0, lastFreqs:[],
+  micRestarts:0, restartWindow:0, ctxWatched:false};
 
 /* ---------- Schede ---------- */
 function showTab(which){
@@ -376,7 +378,9 @@ function ensureCtx(){
     if(!AC) return null;
     state.audioCtx=new AC();
   }
-  if(state.audioCtx.state==="suspended") state.audioCtx.resume();
+  if(state.audioCtx.state!=="running"&&state.audioCtx.resume){
+    var p=state.audioCtx.resume(); if(p&&p.catch) p.catch(function(){});
+  }
   return state.audioCtx;
 }
 function playTone(freq, btn){
@@ -406,7 +410,12 @@ $("ref-range").addEventListener("input",function(e){ setRef(+e.target.value); })
 $("ref-minus").addEventListener("click",function(){ setRef(state.ref-1); });
 $("ref-plus").addEventListener("click",function(){ setRef(state.ref+1); });
 
-/* ---------- Microfono ---------- */
+/* ---------- Microfono ----------
+   Rilevamento continuo: si ferma solo col pulsante. Su iOS l'AudioContext
+   può passare a "suspended"/"interrupted" e la traccia può essere mutata
+   o terminata (chiamate, cambio route audio, blocco schermo): in quei casi
+   riprendiamo il contesto, riavviamo lo stream e teniamo vivo il loop di
+   analisi con un watchdog, senza mai fermarci per semplice silenzio. */
 function micError(text){ var m=$("mic-msg"); m.className="msg err"; m.textContent=text; }
 function micClear(){ var m=$("mic-msg"); m.className="msg"; m.textContent=""; }
 function showNote(freq){
@@ -428,53 +437,191 @@ function showNote(freq){
   });
   renderStrings(bestDiff<100?best:-1);
 }
-function stopMic(){
-  state.micOn=false; cancelAnimationFrame(state.raf);
-  if(state.stream){ state.stream.getTracks().forEach(function(t){t.stop();}); state.stream=null; }
+function micWaiting(){
+  /* Microfono attivo ma nessun segnale: attesa, non fermo. */
+  document.body.classList.remove("in-tune");
+  $("note-name").textContent="—";
+  $("note-sub").textContent="Microfono attivo · suona una corda";
+  var c=$("cents"); c.textContent="in ascolto…"; c.className="cents";
+  $("needle").style.transform="rotate(0deg)";
+  renderStrings(-1);
+}
+function resumeCtx(){
+  var ctx=state.audioCtx;
+  if(ctx&&ctx.state!=="running"&&ctx.resume){
+    var p=ctx.resume();
+    if(p&&p.catch) p.catch(function(){});
+  }
+}
+function watchCtx(ctx){
+  if(state.ctxWatched||!ctx) return;
+  state.ctxWatched=true;
+  ctx.onstatechange=function(){
+    if(state.micOn&&ctx.state!=="running") resumeCtx();
+  };
+}
+function detachStream(){
+  if(state.source){ try{state.source.disconnect();}catch(e){} state.source=null; }
+  if(state.analyser){ try{state.analyser.disconnect();}catch(e){} state.analyser=null; }
+  if(state.stream){
+    state.stream.getTracks().forEach(function(t){
+      t.onended=null; t.onmute=null; t.onunmute=null;
+      try{t.stop();}catch(e){}
+    });
+    state.stream=null;
+  }
+}
+function stopMic(manual){
+  state.micGen++; /* invalida loop e riavvii pendenti */
+  state.micOn=false; state.micStarting=false;
+  cancelAnimationFrame(state.raf);
+  if(state.watchdog){ clearInterval(state.watchdog); state.watchdog=0; }
+  detachStream();
+  state.lastFreqs=[];
   $("mic-btn").textContent="Attiva il microfono";
   document.body.classList.remove("in-tune");
-  $("note-sub").textContent="Tocca «Attiva il microfono» e suona una corda";
+  if(manual!==false)
+    $("note-sub").textContent="Tocca «Attiva il microfono» e suona una corda";
 }
-function startMic(){
-  micClear();
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-    micError("Questo browser non consente l'accesso al microfono. Apri l'app da Safari su iPhone, oppure usa i toni di riferimento toccando le corde.");
-    return;
-  }
-  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
-  .then(function(stream){
-    var ctx=ensureCtx();
-    if(!ctx){ micError("Audio non supportato da questo browser."); return; }
-    state.stream=stream; state.micOn=true; state.lastFreqs=[];
-    $("mic-btn").textContent="Ferma il microfono";
-    var src=ctx.createMediaStreamSource(stream);
-    var an=ctx.createAnalyser(); an.fftSize=2048; src.connect(an);
-    var buf=new Float32Array(an.fftSize);
-    var loop=function(){
-      if(!state.micOn) return;
-      an.getFloatTimeDomainData(buf);
-      var f=autocorrelate(buf, ctx.sampleRate);
+function micLoop(gen){
+  var buf=new Float32Array(state.analyser.fftSize);
+  var lastAnalysis=0;
+  var tick=function(){
+    if(!state.micOn||gen!==state.micGen||!state.analyser) return;
+    var now=(window.performance&&performance.now)?performance.now():Date.now();
+    state.lastTick=now;
+    /* Analisi al massimo ~14 volte al secondo: l'autocorrelazione è
+       pesante e a 60 fps su iPhone scalda e fa throttling. */
+    if(now-lastAnalysis>=70){
+      lastAnalysis=now;
+      resumeCtx();
+      state.analyser.getFloatTimeDomainData(buf);
+      var f=autocorrelate(buf, state.audioCtx.sampleRate);
       if(f>0){
+        state.lastNoteAt=now;
         state.lastFreqs.push(f);
         if(state.lastFreqs.length>5) state.lastFreqs.shift();
         var sorted=state.lastFreqs.slice().sort(function(a,b){return a-b;});
         showNote(sorted[Math.floor(sorted.length/2)]);
+      }else if(now-state.lastNoteAt>1200){
+        /* Silenzio prolungato: resta in ascolto, azzera la mediana
+           così la prossima corda viene presa subito. */
+        state.lastFreqs=[];
+        if($("note-name").textContent!=="—") micWaiting();
+        state.lastNoteAt=now; /* evita di ridisegnare a ogni giro */
       }
-      state.raf=requestAnimationFrame(loop);
+    }
+    state.raf=requestAnimationFrame(tick);
+  };
+  state.lastTick=(window.performance&&performance.now)?performance.now():Date.now();
+  state.raf=requestAnimationFrame(tick);
+  /* Watchdog: se rAF viene fermato o rallentato da iOS, rilancia il loop. */
+  if(state.watchdog) clearInterval(state.watchdog);
+  state.watchdog=setInterval(function(){
+    if(!state.micOn||gen!==state.micGen) return;
+    resumeCtx();
+    var now=(window.performance&&performance.now)?performance.now():Date.now();
+    if(now-state.lastTick>500){
+      cancelAnimationFrame(state.raf);
+      micLoop(gen);
+    }
+  },250);
+}
+function attachStream(stream,gen){
+  var ctx=ensureCtx();
+  if(!ctx){ micError("Audio non supportato da questo browser."); stopMic(); return; }
+  watchCtx(ctx); resumeCtx();
+  detachStream();
+  state.stream=stream;
+  state.source=ctx.createMediaStreamSource(stream);
+  state.analyser=ctx.createAnalyser(); state.analyser.fftSize=2048;
+  state.source.connect(state.analyser);
+  stream.getTracks().forEach(function(t){
+    t.onended=function(){ if(state.micOn&&gen===state.micGen) restartMic(gen); };
+    t.onmute=function(){
+      if(!state.micOn||gen!==state.micGen) return;
+      resumeCtx();
+      /* Se resta mutata, è un'interruzione iOS: riavvia lo stream. */
+      setTimeout(function(){
+        if(state.micOn&&gen===state.micGen&&t.muted&&t.readyState==="live")
+          restartMic(gen);
+      },1500);
     };
-    loop();
+    t.onunmute=function(){ resumeCtx(); };
+  });
+  state.lastFreqs=[]; state.lastNoteAt=0;
+  micWaiting();
+  micLoop(gen);
+}
+function restartMic(gen){
+  if(!state.micOn||gen!==state.micGen||state.micStarting) return;
+  var now=Date.now();
+  if(now-state.restartWindow>60000){ state.restartWindow=now; state.micRestarts=0; }
+  state.micRestarts++;
+  if(state.micRestarts>5){
+    stopMic(false);
+    micError("Il microfono si è interrotto più volte. Controlla che nessun'altra app lo stia usando, poi tocca «Attiva il microfono» per riprovare.");
+    $("note-sub").textContent="Microfono interrotto · tocca «Attiva il microfono»";
+    return;
+  }
+  detachStream();
+  $("note-sub").textContent="Microfono interrotto · lo riattivo…";
+  requestStream(gen,true);
+}
+function requestStream(gen,isRestart){
+  state.micStarting=true;
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+  .then(function(stream){
+    state.micStarting=false;
+    if(gen!==state.micGen||!state.micOn){
+      stream.getTracks().forEach(function(t){t.stop();});
+      return;
+    }
+    attachStream(stream,gen);
   })
   .catch(function(err){
+    state.micStarting=false;
+    if(gen!==state.micGen) return;
+    var wasOn=state.micOn;
+    stopMic(false);
     if(err&&(err.name==="NotAllowedError"||err.name==="SecurityError")){
-      micError("Permesso microfono negato. Su iPhone: Impostazioni → Privacy e sicurezza → Microfono, consenti Safari; oppure tocca l'icona «aA» nella barra di Safari e consenti il microfono per questo sito. Poi riprova.");
+      micError(isRestart?
+        "Permesso microfono revocato o interrotto. Su iPhone: Impostazioni → Privacy e sicurezza → Microfono, consenti Safari; oppure tocca l'icona «aA» nella barra di Safari e consenti il microfono per questo sito. Poi tocca «Attiva il microfono».":
+        "Permesso microfono negato. Su iPhone: Impostazioni → Privacy e sicurezza → Microfono, consenti Safari; oppure tocca l'icona «aA» nella barra di Safari e consenti il microfono per questo sito. Poi riprova.");
     }else if(err&&err.name==="NotFoundError"){
       micError("Nessun microfono trovato su questo dispositivo. Puoi comunque usare i toni di riferimento toccando le corde.");
     }else{
       micError("Non riesco ad accedere al microfono"+(err&&err.message?": "+err.message:"")+". Riprova, oppure usa i toni di riferimento.");
     }
+    $("note-sub").textContent="Tocca «Attiva il microfono» e suona una corda";
+    void wasOn;
   });
 }
-$("mic-btn").addEventListener("click",function(){ state.micOn?stopMic():startMic(); });
+function startMic(){
+  if(state.micOn||state.micStarting) return;
+  micClear();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    micError("Questo browser non consente l'accesso al microfono. Apri l'app da Safari su iPhone, oppure usa i toni di riferimento toccando le corde.");
+    return;
+  }
+  /* Crea/riprendi il contesto dentro il gesto dell'utente: su iOS
+     un AudioContext nato fuori da un tocco parte sospeso. */
+  var ctx=ensureCtx();
+  if(ctx){ watchCtx(ctx); resumeCtx(); }
+  state.micOn=true;
+  state.micRestarts=0; state.restartWindow=Date.now();
+  var gen=++state.micGen;
+  $("mic-btn").textContent="Ferma il microfono";
+  $("note-sub").textContent="Microfono attivo · suona una corda";
+  requestStream(gen,false);
+}
+$("mic-btn").addEventListener("click",function(){ state.micOn?stopMic(true):startMic(); });
+/* Rientri e tocchi: occasioni per sbloccare un contesto sospeso da iOS. */
+document.addEventListener("visibilitychange",function(){
+  if(!document.hidden&&state.micOn) resumeCtx();
+});
+window.addEventListener("pageshow",function(){ if(state.micOn) resumeCtx(); });
+document.addEventListener("touchend",function(){ if(state.micOn) resumeCtx(); },{passive:true});
 
 /* ---------- Accordi: ricerca, trasposizione ---------- */
 function songQuery(){ return (($("song-title").value||"")+" "+($("song-artist").value||"")).trim(); }
