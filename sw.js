@@ -1,5 +1,5 @@
 "use strict";
-var CACHE = "accordatore-v6";
+var CACHE = "accordatore-v7";
 var SHELL = ["./", "./index.html", "./icon.svg", "./manifest.webmanifest"];
 
 self.addEventListener("install", function (e) {

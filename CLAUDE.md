@@ -17,6 +17,13 @@ Repository pubblico: Carlettoh87/Accordatore.
   (`accordatore_gemini_model`) quello che ha funzionato; chiave nuova o
   rimossa azzera la memoria del modello. Errori 400/403/429 non fanno
   fallback e restano messaggi italiani chiari.
+- **Ultimate Guitar solo come link di ricerca**: pulsante che apre la
+  ricerca pubblica UG (`search.php?search_type=title&value=...`) già
+  compilata con titolo+artista. Nessun scraping, nessuna lettura di
+  contenuti UG nell'app; gli accordi si copiano e incollano a mano.
+- **Sezione chiave a tendina**: chiusa di default quando la chiave è già
+  salvata (riga «Chiave Gemini salvata» + Apri), aperta se manca, dopo
+  rimozione o quando serve inserirla; salvataggio la richiude.
 - **Niente testi di canzoni né tablature copiate** nelle risposte AI: solo
   progressioni di accordi e consigli di esecuzione. La trasposizione è sempre
   deterministica in-app, mai delegata all'AI.

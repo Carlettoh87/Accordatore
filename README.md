@@ -27,13 +27,17 @@ o inviato.
   cent e ago visivo; le sei corde con la più vicina evidenziata; toni di
   riferimento toccando le corde; accordature Standard, Drop D, mezzo tono
   sotto e Open G; riferimento La4 regolabile (440 Hz di default).
-- **Accordi**: inserisci titolo e artista, cerca nelle fonti pubbliche,
+- **Accordi**: inserisci titolo e artista, cerca nelle fonti pubbliche o
+  direttamente su Ultimate Guitar (si apre già compilato con titolo e
+  artista; nessun contenuto viene letto o copiato nell'app),
   incolla accordi trovati altrove e **trasponili** di mezzo tono, un tono e
   oltre, con suggerimento del capotasto. Notazione italiana o internazionale.
 - **AI (Gemini)**: con la tua chiave Google/Gemini puoi chiedere la
   progressione di accordi di una canzone e **come suonarla** (pennata,
   espressività, dinamica, tecnica, capotasto, difficoltà). La chiave si
-  inserisce a mano una sola volta e resta salvata solo sul telefono: non è
+  inserisce a mano una sola volta e resta salvata solo sul telefono; la
+  sezione della chiave è comprimibile a tendina e resta chiusa quando la
+  chiave è già salvata. Non è
   nel codice e non va mai condivisa. Le risposte AI vanno verificate a
   orecchio; la trasposizione è calcolata dall'app. Il modello predefinito è
   `gemini-3.5-flash-lite`: se Google lo ritira per i nuovi utenti (errore

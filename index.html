@@ -93,6 +93,12 @@ body.in-tune .note-big{color:var(--ok)}
   white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.25}
 .chords .pasted-chords{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
   min-width:0;max-width:100%;line-height:1.9}
+.key-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+  min-height:64px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;
+  background:#171310;color:var(--ink);font-size:17px;font-weight:700;cursor:pointer;text-align:left}
+.key-toggle .key-summary{min-width:0;overflow-wrap:anywhere}
+.key-toggle .key-action{flex:0 0 auto;color:var(--amber);font-size:15px}
+#ai-key-body{padding-top:4px}
 a.linkbtn{display:flex;align-items:center;justify-content:center;min-height:62px;padding:10px 14px;
   border:1px solid var(--line);border-radius:16px;color:var(--amber);text-decoration:none;
   font-size:16px;font-weight:700;text-align:center;background:#171310}
@@ -186,10 +192,18 @@ footer{color:var(--muted);font-size:13px;text-align:center;line-height:1.6;paddi
       <a class="linkbtn" id="link-chords" target="_blank" rel="noopener">Cerca accordi</a>
       <a class="linkbtn" id="link-tabs" target="_blank" rel="noopener">Cerca tablatura</a>
     </div>
-    <p class="hint">La ricerca si apre nel browser sulle fonti pubbliche disponibili. Gli accordi trovati puoi incollarli qui sotto e trasporli.</p>
+    <div class="row" style="margin-top:10px">
+      <a class="linkbtn" id="link-ug" target="_blank" rel="noopener">Cerca su Ultimate Guitar</a>
+    </div>
+    <p class="hint">Le ricerche si aprono nel browser: Ultimate Guitar si apre già con titolo e artista inseriti. Gli accordi trovati puoi copiarli, incollarli qui sotto e trasporli.</p>
 
     <h3>Intelligenza artificiale</h3>
     <div id="ai-key-box">
+      <button class="key-toggle" id="ai-key-toggle" type="button" aria-expanded="false" aria-controls="ai-key-body">
+        <span class="key-summary" id="ai-key-summary">Chiave Gemini</span>
+        <span class="key-action" id="ai-key-toggle-label">Apri ▾</span>
+      </button>
+      <div id="ai-key-body">
       <p class="hint" id="ai-key-state"></p>
       <label for="ai-key">Chiave Google / Gemini</label>
       <input type="password" id="ai-key" placeholder="Incolla la stessa chiave usata per Svuotafrigo" autocomplete="off">
@@ -198,6 +212,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;line-height:1.6;paddi
         <button class="btn small hidden" id="ai-key-remove">Rimuovi chiave</button>
       </div>
       <p class="hint">La chiave si inserisce a mano una sola volta e resta salvata in modo persistente solo su questo telefono, finché non la rimuovi o cancelli i dati del sito. Non viene mai scritta nel codice né nel repository pubblico: dal telefono va solo a Google per le richieste AI. Non può essere letta da Svuotafrigo, perché ogni app vede solo i propri dati.</p>
+      </div>
     </div>
     <div class="row" style="margin-top:14px">
       <button class="btn primary" id="ai-chords-btn">Chiedi gli accordi all'AI</button>
@@ -629,6 +644,7 @@ function updateSearchLinks(){
   var q=songQuery();
   $("link-chords").href="https://www.google.com/search?q="+encodeURIComponent(q+" accordi chitarra");
   $("link-tabs").href="https://www.google.com/search?q="+encodeURIComponent(q+" tablatura chitarra tab");
+  $("link-ug").href="https://www.ultimate-guitar.com/search.php?search_type=title&value="+encodeURIComponent(q);
 }
 $("song-title").addEventListener("input",updateSearchLinks);
 $("song-artist").addEventListener("input",updateSearchLinks);
@@ -696,14 +712,26 @@ function modelQueue(){
 function rememberModel(m){ try{ localStorage.setItem(MODEL_STORE,m); }catch(e){} }
 function forgetModel(){ try{ localStorage.removeItem(MODEL_STORE); }catch(e){} }
 function getKey(){ try{ return localStorage.getItem(KEY_STORE)||""; }catch(e){ return ""; } }
-function refreshKeyUI(){
+var keyBoxOpen=null; /* null = non ancora deciso: chiusa se chiave salvata, aperta se manca */
+function setKeyBox(open){
+  keyBoxOpen=!!open;
+  $("ai-key-body").classList.toggle("hidden",!keyBoxOpen);
+  $("ai-key-toggle").setAttribute("aria-expanded",keyBoxOpen?"true":"false");
+  $("ai-key-toggle-label").textContent=keyBoxOpen?"Chiudi ▴":"Apri ▾";
+}
+$("ai-key-toggle").addEventListener("click",function(){ setKeyBox(!keyBoxOpen); });
+function refreshKeyUI(openOverride){
   var has=!!getKey();
+  $("ai-key-summary").textContent=has?"Chiave Gemini salvata ✓":"Chiave Gemini da inserire";
   $("ai-key-state").textContent=has
     ?"Chiave salvata su questo telefono ✓ Non dovrai reinserirla."
     :"Nessuna chiave salvata: inseriscila una sola volta per usare le funzioni AI.";
   $("ai-key-remove").classList.toggle("hidden",!has);
   $("ai-key").value="";
   $("ai-key").placeholder=has?"Chiave già salvata (incollane una nuova per sostituirla)":"Incolla la stessa chiave usata per Svuotafrigo";
+  if(typeof openOverride==="boolean") setKeyBox(openOverride);
+  else if(keyBoxOpen===null) setKeyBox(!has);
+  else setKeyBox(keyBoxOpen);
 }
 $("ai-key-save").addEventListener("click",function(){
   var v=$("ai-key").value.trim();
@@ -712,12 +740,12 @@ $("ai-key-save").addEventListener("click",function(){
   try{ localStorage.setItem(KEY_STORE,v); }catch(e){
     aiMsg("Non riesco a salvare la chiave su questo telefono: controlla che Safari non blocchi i dati dei siti.","err"); return;
   }
-  refreshKeyUI(); aiMsg("Chiave salvata su questo telefono. Resterà in memoria finché non la rimuovi.","info");
+  refreshKeyUI(false); aiMsg("Chiave salvata su questo telefono. Resterà in memoria finché non la rimuovi.","info");
 });
 $("ai-key-remove").addEventListener("click",function(){
   try{ localStorage.removeItem(KEY_STORE); }catch(e){}
   forgetModel();
-  refreshKeyUI(); aiMsg("Chiave rimossa da questo telefono.","info");
+  refreshKeyUI(true); aiMsg("Chiave rimossa da questo telefono.","info");
 });
 function aiMsg(text,kind){
   var m=$("ai-msg"); m.className="msg "+(kind||"info"); m.innerHTML=text;
@@ -781,6 +809,7 @@ function requireSong(){
 function requireKey(){
   if(getKey()) return true;
   aiMsg("Per usare l'AI inserisci la tua chiave Google/Gemini qui sopra: è la stessa di Svuotafrigo, la incolli una sola volta e resta salvata solo su questo telefono.","err");
+  setKeyBox(true);
   $("ai-key").focus();
   return false;
 }
